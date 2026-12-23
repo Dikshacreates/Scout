@@ -70,6 +70,7 @@ function when(d){if(!d)return "Date not recorded";var p=d.split("-");return (p[2
 /* data */
 function co(x){var p=PR[x.id],o={},k;for(k in x)o[k]=x[k];
 if(p){for(k in p)o[k]=p[k];o.reviewed=1}else{o.what=x.headline;o.date=x.first;o.amount="";o.cr=0;o.city="";o.investors="";o.extra=""}
+var a=x.auto;if(a){for(k in a)if(a[k])o[k]=a[k];o.aiFilled=1}
 o.category=o.category||x.sector;o.stage=o.stage||"Not disclosed";o.date=o.date||"";o.updates=x.updates||[];return o}
 function all(){return D.startups.map(co)}
 function find(i){var x=D.startups.filter(function(y){return y.id===i})[0];return x?co(x):(st.pipe[i]||{}).x}
@@ -84,7 +85,7 @@ return !a?"Outside your sectors":b===false?"Outside your stage":b===null?"Sector
 /* pieces */
 function hd(t){return '<div class="top"><h1>'+t+'</h1><button class="chip" data-a="about">About</button></div>'+(msg?'<div class="ban">'+msg+'</div>':'')}
 function chips(list,cur,k){return '<div class="chips">'+list.map(function(c){return '<button class="chip'+(c[0]===cur?' on':'')+'" data-set="'+k+'" data-v="'+esc(c[0])+'">'+esc(c[1])+'</button>'}).join("")+'</div>'}
-function card(x){return '<div class="card" data-open="'+esc(x.id)+'"><h3>'+esc(x.name)+'</h3><div class="sub">'+esc(x.what)+'</div><div style="margin-top:8px"><span class="tag">'+esc(x.category)+'</span>'+(x.stage!=="Not disclosed"?'<span class="tag">'+esc(x.stage)+'</span>':'')+(x.reviewed?'':'<span class="tag">Not reviewed yet</span>')+'</div><div class="mini" style="margin-top:6px"><b>'+esc(x.amount||"")+'</b><span class="sub">'+esc(when(x.date))+'</span></div><div class="sub">'+fits(x)+'</div></div>'}
+function card(x){return '<div class="card" data-open="'+esc(x.id)+'"><h3>'+esc(x.name)+'</h3><div class="sub">'+esc(x.what)+'</div><div style="margin-top:8px"><span class="tag">'+esc(x.category)+'</span>'+(x.stage!=="Not disclosed"?'<span class="tag">'+esc(x.stage)+'</span>':'')+(x.aiFilled?'<span class="tag">AI-filled</span>':x.reviewed?'':'<span class="tag">Not reviewed yet</span>')+'</div><div class="mini" style="margin-top:6px"><b>'+esc(x.amount||"")+'</b><span class="sub">'+esc(when(x.date))+'</span></div><div class="sub">'+fits(x)+'</div></div>'}
 function link(n){return '<a target="_blank" rel="noopener" href="'+url(n.link)+'">'+esc(n.title)+'</a>'}
 function terms(){var T=[["Pre-seed","First outside money, often before many customers."],["Seed","Money to prove people want it and will pay."],["Series A","A bigger round to grow what already works."],["Lead investor","Sets the terms and usually puts in the most."],["Run rate","Recent sales multiplied up to a year. An estimate."]];
 return '<details><summary>What do these words mean?</summary>'+T.map(function(t){return '<div class="kv"><b>'+t[0]+'</b><span>'+t[1]+'</span></div>'}).join("")+'</details>'}
@@ -106,7 +107,7 @@ function sel(k,list){return '<select class="sel" data-sel="'+k+'">'+list.map(fun
 function uniq(k){return all().map(function(x){return x[k]}).filter(function(v,i,a){return a.indexOf(v)===i}).sort()}
 function vList(){return hd("Startups")+'<input type="search" class="search" id="q" placeholder="Search name, city or investor" value="'+esc(st.q)+'">'+chips([["All","All"],["My thesis","My thesis"]].concat(uniq("category").map(function(c){return [c,c]})),st.cat,"cat")+'<div class="row" style="margin-top:0">'+sel("stage",[["All","Any stage"]].concat(uniq("stage").map(function(s){return [s,s==="Not disclosed"?"Stage not disclosed":s]})))+sel("sort",[["new","Newest first"],["big","Biggest first"],["az","A to Z"]])+'</div><div id="results">'+results()+'</div>'}
 function detail(){var x=find(st.open),p=st.pipe[x.id];function kv(k,v){return v?'<div class="kv"><span>'+k+'</span><b>'+esc(v)+'</b></div>':''}
-return '<button class="back" data-a="close">‹ Close</button><h1>'+esc(x.name)+'</h1><p>'+esc(x.what)+'</p><div class="ban">'+fits(x)+'</div><div class="card">'+kv("Raised",x.amount||"Not listed")+kv("Stage",x.stage)+kv("Announced",when(x.date))+kv("Category",x.category)+kv("Based in",x.city)+kv("Investors",x.investors)+'</div>'+(x.extra?'<div class="card">'+esc(x.extra)+'</div>':'')+
+return '<button class="back" data-a="close">‹ Close</button><h1>'+esc(x.name)+'</h1><p>'+esc(x.what)+'</p><div class="ban">'+fits(x)+'</div>'+(x.aiFilled?'<div class="sub" style="margin-bottom:8px">Some facts were read from headlines by AI. Check the source.</div>':'')+'<div class="card">'+kv("Raised",x.amount||"Not listed")+kv("Stage",x.stage)+kv("Announced",when(x.date))+kv("Category",x.category)+kv("Based in",x.city)+kv("Investors",x.investors)+'</div>'+(x.extra?'<div class="card">'+esc(x.extra)+'</div>':'')+
 (x.updates.length?'<div class="card"><b>Updates</b>'+x.updates.map(function(u){return '<div class="crit">'+link(u)+'<div class="sub">'+esc(when(u.date))+'</div></div>'}).join("")+'</div>':'')+
 '<div class="row"><a class="btn g" target="_blank" rel="noopener" href="'+url(x.link)+'">Read the source</a><button class="btn" data-add="'+esc(x.id)+'">'+(p?'Open my analysis':'Add to My deals')+'</button></div>'+terms()}
 var FIELDS=[["what","What it sells"],["founders","Founders"],["city","City"],["round","Stage"],["funding","Funding raised"],["investors","Investors"],["revenue","Revenue (blank if unknown)"],["growth","Growth"],["src","Where these facts came from"]];
@@ -157,7 +158,15 @@ d.crit.forEach(function(c){if(c.on)o.push("- "+c.name+": "+(d.sc[c.id]?d.sc[c.id
 o.push("","Why: "+(d.why||"not written"),"Biggest risk: "+(d.risk||"not written"),"Next step: "+(d.next||"none"),"Source: "+(p.x.link||"none"));return o.join("\n")}
 function list(){return st.tab==="thesis"?TH.crit:deal(st.cur).crit}
 function keep(){st.tab==="thesis"?saveTH():save()}
-function openDeal(k){st.cur=k;st.tab="deals";st.open=null;st.ai="";st.about=0;go();scrollTo(0,0)}
+/* when a company's facts change, refresh the fields you have not edited and the AI draft */
+function sync(k){var p=st.pipe[k],x=find(k);if(!p||!x||!x.category)return false;var d=deal(k);
+var now={what:x.what,city:x.city,round:x.stage==="Not disclosed"?"":x.stage,funding:x.amount,investors:x.investors};
+var sig=JSON.stringify([now,(x.updates||[]).length]);
+if(!d.sig){d.sig=sig;d.pre=now;save();return false}
+if(d.sig===sig)return false;
+for(var f in now){if((d[f]||"")===((d.pre||{})[f]||""))d[f]=now[f]}
+d.sig=sig;d.pre=now;save();return Object.keys(d.ai).length>0&&!!key()}
+function openDeal(k){st.cur=k;st.tab="deals";st.open=null;st.ai="";st.about=0;var again=sync(k);go();scrollTo(0,0);if(again)rate(k)}
 function act(a){
 if(a==="about"){st.about=1;scrollTo(0,0)}else if(a==="closeabout")st.about=0;else if(a==="close")st.open=null;else if(a==="back")st.cur=null;else if(a==="cmp")st.cmp=!st.cmp;
 else if(a==="ai")return rate(st.cur);
