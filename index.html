@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scout: find startups early</title>
+<style>
+:root{--bg:#f7f6f2;--card:#fff;--ink:#1c1c1a;--mute:#6b6b66;--line:#e6e4dc;--acc:#1f6f54;--accbg:#e2f1ea;--warn:#b45309;--warnbg:#fdf0dc}
+@media(prefers-color-scheme:dark){:root{--bg:#141413;--card:#1e1e1c;--ink:#f1f0ea;--mute:#9a9a92;--line:#2f2f2b;--acc:#5fc79d;--accbg:#1c3a2e;--warn:#f0b35a;--warnbg:#3a2c14}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,"Inter","Segoe UI",Roboto,sans-serif;padding-bottom:90px}
+.app{max-width:430px;margin:0 auto;padding:14px 16px}h1{font-size:22px;margin:6px 0 2px}h4{margin:18px 0 6px;font-size:14px}
+.sub{color:var(--mute);font-size:13px}.top,.mini{display:flex;justify-content:space-between;align-items:center}
+.badge{font-size:11px;padding:3px 9px;border-radius:99px;background:var(--accbg);color:var(--acc);font-weight:600}
+.tag{display:inline-block;font-size:12px;padding:3px 9px;border-radius:99px;background:var(--accbg);color:var(--acc);margin-right:6px}
+.ban{background:var(--accbg);color:var(--acc);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px;font-weight:600}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:8px 0}
+button,.btn{font:inherit;cursor:pointer}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:99px;font-size:13px;min-height:40px}
+.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}.card h3{margin:0 0 2px;font-size:17px}
+.card a{color:var(--ink);text-decoration:none}
+.row{display:flex;gap:10px;margin-top:10px}.score{flex:1}.score b{font-size:12px;color:var(--mute);font-weight:500;display:flex;justify-content:space-between}
+.bar{height:6px;background:var(--line);border-radius:9px;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}.bar.e i{background:var(--warn)}
+.btn{display:block;text-align:center;text-decoration:none;background:var(--acc);color:#fff;border:0;border-radius:12px;padding:12px 16px;min-height:44px;font-weight:600;flex:1}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.nav{position:fixed;left:50%;transform:translateX(-50%);width:100%;max-width:430px;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom,0px)}
+.nav button{flex:1;background:none;border:0;color:var(--mute);padding:8px 0;min-height:56px;font-size:10px}.nav button.on{color:var(--acc);font-weight:700}.nav span{display:block;font-size:18px}
+.back{background:none;border:0;color:var(--acc);padding:8px 0;font-weight:600;min-height:44px}
+.mini button{border:1px solid var(--line);background:none;color:var(--ink);border-radius:8px;min-width:44px;min-height:40px;margin-left:6px}
+.note{font-size:12px;color:var(--mute);text-align:center;margin-top:18px}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+input[type=range]{width:100%;accent-color:var(--acc)}
+</style></head><body><div class="app" id="app"></div><div class="nav" id="nav"></div>
+<script>
+var REPO="Dikshacreates/Scout",URL_="https://raw.githubusercontent.com/"+REPO+"/main/data.json",RUN="https://github.com/"+REPO+"/actions/workflows/live.yml";
+var D={startups:[],news:{india:[],world:[]},sources:{},runs:[],updated:""},msg="Loading live data…";
+var st={tab:"feed",f:"All",open:null,pipe:{},stage:0,w:50,region:"india",sec:{Consumer:1,Fintech:1,Other:1}},STG=["Reach out","In conversation","Passed","Invested"];
+try{st.pipe=JSON.parse(localStorage.scoutPipe2||"{}")}catch(e){}
+function save(){try{localStorage.scoutPipe2=JSON.stringify(st.pipe)}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return "&#"+c.charCodeAt(0)+";"})}
+function url(u){return /^https:\/\//.test(u)?esc(u):"#"}
+function find(i){return D.startups.filter(function(x){return x.id===i})[0]||(st.pipe[i]||{}).x}
+function match(x){return Math.max(0,Math.min(100,x.points*12))}
+function early(x){return Math.max(10,100-15*(x.links.length-1))}
+function rank(x){return match(x)*(1-st.w/100)+early(x)*st.w/100}
+function bars(x){return '<div class="row"><div class="score"><b>Thesis match <span>'+match(x)+'</span></b><div class="bar"><i style="width:'+match(x)+'%"></i></div></div><div class="score"><b>Early-ness <span>'+early(x)+'</span></b><div class="bar e"><i style="width:'+early(x)+'%"></i></div></div></div>'}
+function tags(x){return '<span class="tag">'+esc(x.sector)+'</span><span class="tag">Found '+esc(x.first)+'</span>'}
+function hd(){return '<div class="top"><h1>Scout</h1><span class="badge">'+(D.updated?'Updated '+esc(D.updated):'Live')+'</span></div>'+(msg?'<div class="ban">'+msg+'</div>':'')}
+function chips(list,cur,key){return '<div class="chips">'+list.map(function(c){return '<button class="chip'+(c[0]===cur?' on':'')+'" data-set="'+key+'" data-v="'+c[0]+'">'+c[1]+'</button>'}).join("")+'</div>'}
+function feed(){
+var l=D.startups.filter(function(x){return st.sec[x.sector]&&(st.f==="All"||x.sector===st.f)&&(st.pipe[x.id]||{}).s!==2}).sort(function(a,b){return rank(b)-rank(a)});
+var h=hd()+'<div class="ban">'+l.length+' startups found in public news</div>'+chips([["All","All"],["Consumer","Consumer"],["Fintech","Fintech"],["Other","Other"]],st.f,"f");
+l.forEach(function(x){h+='<div class="card" data-open="'+esc(x.id)+'"><h3>'+esc(x.name)+'</h3><div class="sub">'+esc(x.headline)+'</div><div style="margin-top:8px">'+tags(x)+'</div>'+bars(x)+'</div>'});
+return h+'<div class="note">Names and sectors are read from headlines by simple rules, so check the story.</div>'}
+function det(){var x=find(st.open),p=st.pipe[x.id];
+return '<button class="back" data-back="1">‹ Back</button><h1>'+esc(x.name)+'</h1><div class="sub">'+esc(x.headline)+'</div><div style="margin:8px 0">'+tags(x)+'</div>'+bars(x)+'<h4>Source</h4><a class="btn g" target="_blank" rel="noopener" href="'+url(x.link)+'">Read the news story</a><h4>Questions for the founder</h4><ol><li>Who pays, and why?</li><li>What brings a customer back?</li><li>What did you learn from your first customers?</li><li>Why are you the right person to build this?</li><li>What will the next round achieve?</li></ol><div class="row"><button class="btn" data-add="'+esc(x.id)+'">'+(p?'In pipeline ✓':'Add to pipeline')+'</button></div>'}
+function pipe(){var keys=Object.keys(st.pipe),h=hd()+'<div class="sub">Move startups through your process. Saved on this device.</div>'+chips(STG.map(function(s,i){return [i,s+' ('+keys.filter(function(k){return st.pipe[k].s===i}).length+')']}),st.stage,"stage"),any=0;
+keys.forEach(function(k){if(st.pipe[k].s!==st.stage)return;any=1;var x=st.pipe[k].x;h+='<div class="card mini"><div><b>'+esc(x.name)+'</b><div class="sub">'+esc(x.sector)+'</div></div><div><button data-mv="'+esc(k)+'" data-d="-1">‹</button><button data-mv="'+esc(k)+'" data-d="1">›</button></div></div>'});
+return h+(any?'':'<div class="note">Nothing here yet. Open a startup and tap “Add to pipeline”.</div>')}
+function news(){var h=hd()+'<div class="sub">Startup stories from the last day</div>'+chips([["india","India"],["world","World"]],st.region,"region");
+(D.news[st.region]||[]).forEach(function(n){h+='<div class="card"><a target="_blank" rel="noopener" href="'+url(n.link)+'">'+esc(n.title)+'</a></div>'});return h}
+function thesis(){var h=hd()+'<div class="sub">Set the thesis. The feed re-ranks instantly.</div><div class="card"><h4 style="margin-top:0">Sectors</h4>';
+["Consumer","Fintech","Other"].forEach(function(s){h+='<div class="mini" style="padding:6px 0"><span>'+s+'</span><button class="chip'+(st.sec[s]?' on':'')+'" data-sec="'+s+'">'+(st.sec[s]?'On':'Off')+'</button></div>'});
+return h+'</div><div class="card"><h4 style="margin-top:0">How early do you want to be?</h4><input type="range" id="w" min="0" max="100" value="'+st.w+'"><div class="mini sub"><span>Best thesis fit</span><span>Least covered</span></div></div>'}
+function how(){var T=[["Collect","About every hour, a GitHub job reads Google News and Inc42."],["Filter","Keeps early-stage headlines, merges repeats, and drops round-ups and many foreign stories."],["Thesis match","Keyword points from the headline: seed, pre-seed, consumer, AI, app, D2C."],["Early-ness","Fewer stories seen about a company means a higher score."],["Decide","A person reads the story and moves it through the pipeline."],["Limits","It reads headlines only. It can miss startups or let wrong ones in, and the scores do not measure quality."]];
+return hd()+'<div class="sub">How Scout finds startups</div><div style="margin-top:12px">'+T.map(function(t,i){return '<div class="card"><b>'+(i+1)+'. '+t[0]+'</b><div class="sub">'+t[1]+'</div></div>'}).join("")+'</div>'}
+function stat(){var h=hd()+'<div class="sub">Automation dashboard</div><div class="card"><div class="mini"><span class="sub">Last run</span><b>'+esc(D.updated||"–")+'</b></div><div class="mini"><span class="sub">Schedule</span><b>About hourly</b></div><div class="row"><a class="btn" target="_blank" rel="noopener" href="'+RUN+'">View runs on GitHub</a></div></div><h4>Source health</h4><div class="card">';
+Object.keys(D.sources).forEach(function(s){h+='<div class="mini"><span>'+esc(s)+'</span><span class="sub">'+(D.sources[s]===null?'Failed':D.sources[s]+' stories')+'</span></div>'});
+h+='</div><h4>Last runs</h4><div class="card"><table><tr><th>When (IST)</th><th>Read</th><th>New</th></tr>';
+D.runs.forEach(function(r){h+='<tr><td>'+esc(r[0])+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td></tr>'});return h+'</table></div>'}
+var V={feed:feed,pipe:pipe,news:news,th:thesis,how:how,st:stat};
+function go(){document.getElementById("app").innerHTML=st.tab==="feed"&&st.open?det():V[st.tab]();
+document.getElementById("nav").innerHTML=[["feed","◉","Feed"],["news","≡","News"],["pipe","▦","Pipeline"],["th","◐","Thesis"],["how","ⓘ","How"],["st","⟳","Status"]].map(function(t){return '<button class="'+(st.tab===t[0]?'on':'')+'" data-tab="'+t[0]+'"><span>'+t[1]+'</span>'+t[2]+'</button>'}).join("")}
+document.addEventListener("click",function(e){var t=e.target.closest("[data-tab],[data-set],[data-open],[data-back],[data-add],[data-mv],[data-sec]");if(!t)return;var d=t.dataset;
+if(d.tab){st.tab=d.tab;st.open=null;scrollTo(0,0)}else if(d.set){st[d.set]=d.set==="stage"?+d.v:d.v}else if(d.open){st.open=d.open;scrollTo(0,0)}else if(d.back)st.open=null;
+else if(d.add){if(!st.pipe[d.add]){st.pipe[d.add]={s:0,x:find(d.add)};save()}}else if(d.mv){var v=st.pipe[d.mv].s+ +d.d;if(v>=0&&v<4){st.pipe[d.mv].s=v;save()}}else if(d.sec)st.sec[d.sec]=st.sec[d.sec]?0:1;go()});
+document.addEventListener("change",function(e){if(e.target.id==="w"){st.w=+e.target.value;go()}});
+function load(){fetch(URL_+"?t="+Date.now()).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){D=d;msg="";go()}).catch(function(){msg="No live data yet. Run “Live data” in GitHub Actions, then reload.";go()})}
+go();load();setInterval(load,600000);
+</script></body></html>
