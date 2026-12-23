@@ -1,9 +1,10 @@
 """Collects real data for the Scout app and saves it to data.json."""
-import json, os, re, unicodedata, urllib.parse
+import json, os, re, time, unicodedata, urllib.parse
 from datetime import datetime, timedelta, timezone
 import scout
 
 ROUNDUP = r"\b(every|ranked|funding funnel|weekly|round-?up)\b"
+BAD_NEWS = r"\b(shut(s|ting)?[ -]?down|lay(s|ing)? ?offs?|bankrupt\w*)\b"
 CITIES_ABROAD = r"\b(Karachi|Lahore|Dhaka|London|Riyadh|Cairo|Lagos)\b"
 
 def gnews(query, country="IN"):
@@ -31,19 +32,22 @@ def sector(head):
     return "Other"
 
 def fetch(url, sources, label):
-    try:
-        items = list(scout.parse(scout.get(url)))
-        sources[label] = len(items)
-        return items
-    except Exception:
-        sources[label] = None
-        return []
+    for attempt in range(3):
+        try:
+            items = list(scout.parse(scout.get(url)))
+            sources[label] = len(items)
+            return items
+        except Exception as e:
+            print(label, "failed:", e)
+            time.sleep(5 * (attempt + 1))
+    sources[label] = None
+    return []
 
 def add_startups(found, items, today):
     for i in items:
         head = i["title"].rsplit(" - ", 1)[0]
         points = scout.score(i["title"])
-        if points < 3 or re.search(ROUNDUP, head, re.I) or re.search(CITIES_ABROAD, head):
+        if points < 3 or re.search(BAD_NEWS, head, re.I) or re.search(ROUNDUP, head, re.I) or re.search(CITIES_ABROAD, head):
             continue
         if re.search(scout.ABROAD, head) and "India" not in head:
             continue
@@ -56,7 +60,7 @@ def add_startups(found, items, today):
 def main():
     now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
     old = json.load(open("data.json")) if os.path.exists("data.json") else {}
-    found = {s["id"]: s for s in old.get("startups", [])}
+    found = {s["id"]: s for s in old.get("startups", []) if not re.search(BAD_NEWS, s["headline"], re.I)}
     sources, items = {}, []
     for n, url in enumerate(scout.FEEDS, 1):
         items += fetch(url, sources, "Inc42" if "inc42" in url else f"Google News search {n}")

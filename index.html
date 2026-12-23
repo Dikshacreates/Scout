@@ -74,4 +74,61 @@ else if(d.add){if(!st.pipe[d.add]){st.pipe[d.add]={s:0,x:find(d.add)};save()}}el
 document.addEventListener("change",function(e){if(e.target.id==="w"){st.w=+e.target.value;go()}});
 function load(){fetch(URL_+"?t="+Date.now()).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){D=d;msg="";go()}).catch(function(){msg="No live data yet. Run “Live data” in GitHub Actions, then reload.";go()})}
 go();load();setInterval(load,600000);
-</script></body></html>
+</script><style>
+label{display:block;font-size:12px;color:var(--mute);margin-top:10px}
+.in{width:100%;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px;margin-top:3px}
+.verdict{font-size:18px;font-weight:700;color:var(--acc)}
+</style>
+<script>
+/* Deal desk: profiles, scorecard, tracker. Everything here stays in this browser. */
+var MET=[["fit","Founders' fit for the problem",25],["repeat","How often customers come back",20],["market","Market size",15],["pay","Who pays, and margins",15],["moat","Defensibility",15],["stage","Stage matches the fund",10]];
+var FIELDS=[["what","What it sells"],["founders","Founders"],["city","City"],["round","Stage"],["funding","Funding raised"],["investors","Investors"],["revenue","Revenue (leave blank if unknown)"],["growth","Growth"],["rating","App rating and review count"],["src","Where these facts came from, and when"]];
+var cur=null,cmp=false;
+function D_(k){var p=st.pipe[k];p.d=p.d||{};p.d.sc=p.d.sc||{};return p.d}
+function verdict(d){var w=0,t=0,n=0;MET.forEach(function(m){var v=+(d.sc||{})[m[0]];if(v){n++;w+=m[2];t+=m[2]*(v-1)*25}});
+var s=w?Math.round(t/w):0;return {n:n,s:s,label:n<4?"Needs more info":s>=70?"Good fit":s>=50?"Maybe":"Pass"}}
+function today(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+function inp(k,label,v,type){return '<label>'+label+(type==="area"?'<textarea class="in" rows="3" data-f="'+k+'">'+esc(v||"")+'</textarea>':'<input class="in" type="'+(type||"text")+'" data-f="'+k+'" value="'+esc(v||"")+'">')+'</label>'}
+function memo(k){var p=st.pipe[k],d=D_(k),v=verdict(d),out=["INVESTMENT MEMO: "+p.x.name,"Verdict: "+v.label+(v.n?" ("+v.s+"/100, "+v.n+" of 6 scored)":""),"Status: "+STG[p.s],""];
+FIELDS.forEach(function(f){out.push(f[1].replace(/ \(.*/,"")+": "+(d[f[0]]||"unknown"))});out.push("","Scores (1 to 5)");
+MET.forEach(function(m){out.push("- "+m[1]+": "+(d.sc[m[0]]||"not scored"))});
+out.push("","Why / why not: "+(d.why||"not written"),"Biggest risk: "+(d.risk||"not written"),"What would change my mind: "+(d.change||"not written"),"Next step: "+(d.next||"none"),"Source story: "+(p.x.link||"none"));return out.join("\n")}
+function profile(){var p=st.pipe[cur],d=D_(cur),v=verdict(d);
+var h='<button class="back" data-k="back">‹ Back to deals</button><h1>'+esc(p.x.name)+'</h1><div class="sub">'+esc(p.x.headline||"")+'</div>';
+if(p.x.link)h+='<p><a class="btn g" target="_blank" rel="noopener" href="'+url(p.x.link)+'">Read the story</a></p>';
+h+='<div class="card"><div class="verdict">'+v.label+'</div><div class="sub">'+(v.n?v.s+'/100 from '+v.n+' of 6 scores':'Score at least 4 areas')+'</div>';
+MET.forEach(function(m){h+='<label>'+m[1]+' ('+m[2]+'%)<select class="in" data-sc="'+m[0]+'"><option value="">Not scored</option>'+[1,2,3,4,5].map(function(n){return '<option'+(+d.sc[m[0]]===n?' selected':'')+'>'+n+'</option>'}).join("")+'</select></label>'});
+h+='</div><div class="card"><h4 style="margin-top:0">Tracker</h4><label>Status<select class="in" data-status="1">'+STG.map(function(s,i){return '<option value="'+i+'"'+(p.s===i?' selected':'')+'>'+s+'</option>'}).join("")+'</select></label>'+inp("next","Next step",d.next)+inp("due","Remind me on",d.due,"date")+inp("notes","Notes and calls",d.notes,"area")+'</div>';
+h+='<div class="card"><h4 style="margin-top:0">Company profile</h4>'+FIELDS.map(function(f){return inp(f[0],f[1],d[f[0]])}).join("")+'</div>';
+h+='<div class="card"><h4 style="margin-top:0">My judgement</h4>'+inp("why","Why I would back it, or why I passed",d.why,"area")+inp("risk","Biggest risk",d.risk,"area")+inp("change","What would change my mind",d.change,"area")+'</div>';
+return h+'<div class="row"><button class="btn" data-k="memo">Copy memo</button><button class="btn g" data-k="del">Delete</button></div>'}
+function deals(){if(cur&&st.pipe[cur])return profile();
+var keys=Object.keys(st.pipe),h=hd()+'<div class="sub">Your deal desk. Saved only on this device.</div>';
+var due=keys.filter(function(k){var d=st.pipe[k].d||{};return d.due&&d.due<=today()&&st.pipe[k].s!==2});
+if(due.length)h+='<div class="ban">Follow up: '+due.map(function(k){return esc(st.pipe[k].x.name)}).join(", ")+'</div>';
+h+='<div class="row"><button class="btn" data-k="new">+ Add company</button><button class="btn g" data-k="cmp">'+(cmp?'List':'Compare')+'</button></div>';
+if(cmp){h+='<div class="card" style="margin-top:12px;overflow-x:auto"><table><tr><th>Company</th><th>Verdict</th><th>Score</th><th>Revenue</th></tr>';
+keys.sort(function(a,b){return verdict(D_(b)).s-verdict(D_(a)).s}).forEach(function(k){var v=verdict(D_(k));h+='<tr><td>'+esc(st.pipe[k].x.name)+'</td><td>'+v.label+'</td><td>'+(v.n?v.s:'–')+'</td><td>'+esc(D_(k).revenue||'unknown')+'</td></tr>'});h+='</table></div>'}
+else{h+=chips(STG.map(function(s,i){return [i,s+' ('+keys.filter(function(k){return st.pipe[k].s===i}).length+')']}),st.stage,"stage");
+keys.filter(function(k){return st.pipe[k].s===st.stage}).forEach(function(k){var v=verdict(D_(k));h+='<div class="card" data-k="open" data-id="'+esc(k)+'"><h3>'+esc(st.pipe[k].x.name)+'</h3><span class="tag">'+v.label+'</span><div class="sub">'+esc(D_(k).next||"No next step yet")+'</div></div>'})}
+return h+'<div class="row"><button class="btn g" data-k="export">Back up</button><label class="btn g" style="margin:0;color:var(--ink);font-size:15px">Restore<input type="file" id="imp" accept=".json" hidden></label></div>'}
+V.pipe=deals;
+var go0=go;go=function(){var a=document.activeElement;if(a&&(a.tagName==="TEXTAREA"||(a.tagName==="INPUT"&&!/range|file/.test(a.type))))return;go0();
+var b=document.querySelector('[data-tab="pipe"]');if(b)b.innerHTML="<span>▦</span>Deals"};
+document.addEventListener("click",function(e){var t=e.target.closest("[data-k],[data-tab],[data-add]");if(!t)return;
+if(t.dataset.tab){cur=null;go();return}if(t.dataset.add){cur=t.dataset.add;st.tab="pipe";st.open=null;go();scrollTo(0,0);return}
+var k=t.dataset.k;if(document.activeElement)document.activeElement.blur();
+if(k==="open")cur=t.dataset.id;else if(k==="back")cur=null;else if(k==="cmp")cmp=!cmp;
+else if(k==="new"){var n=(prompt("Company name")||"").trim();if(!n)return;cur="m"+Date.now();st.pipe[cur]={s:0,x:{id:cur,name:n,headline:"Added by me",link:"",sector:"Other",links:[""],points:0,first:today()}};save()}
+else if(k==="del"){if(!confirm("Delete this company and your notes?"))return;delete st.pipe[cur];cur=null;save()}
+else if(k==="memo"){var m=memo(cur);(navigator.clipboard?navigator.clipboard.writeText(m):Promise.reject()).then(function(){alert("Memo copied")},function(){prompt("Copy your memo",m)});return}
+else if(k==="export"){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(st.pipe)],{type:"application/json"}));a.download="scout-backup-"+today()+".json";a.click();return}
+go();scrollTo(0,0)});
+document.addEventListener("input",function(e){var f=e.target.dataset.f;if(f&&cur){D_(cur)[f]=e.target.value;save()}});
+document.addEventListener("change",function(e){var t=e.target;
+if(t.dataset.sc&&cur){D_(cur).sc[t.dataset.sc]=t.value;save();var y=scrollY;go();scrollTo(0,y)}
+else if(t.dataset.status&&cur){st.pipe[cur].s=+t.value;save()}
+else if(t.id==="imp"&&t.files[0]){t.files[0].text().then(function(x){try{var o=JSON.parse(x);Object.keys(o).forEach(function(k){if(o[k].x&&o[k].x.name&&[0,1,2,3].indexOf(o[k].s)>=0)st.pipe[k]=o[k]});save();go()}catch(err){alert("That file is not a Scout backup")}})}});
+go();
+</script>
+</body></html>
