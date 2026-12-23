@@ -24,7 +24,7 @@ def name(title):
     if not m:
         return head[:60]
     words = m.group(1).split()
-    n = 2 if words[-1].lower() in {"ai", "labs", "robotics", "technologies", "tech", "drip", "miles"} else 1
+    n = 2 if words[-1].lower() in {"ai", "labs", "robotics", "technologies", "tech", "drip", "miles", "club"} else 1
     return " ".join(words[-n:])
 
 def sector(head):
