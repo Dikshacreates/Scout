@@ -134,6 +134,13 @@ def ask_gemini(prompt, api_key):
             print("AI", model, "failed:", e)
     return None
 
+def same_round(old, new):
+    """Repeat coverage of a round we already have: a similar amount, or no sign of a different one."""
+    a, b = old.get("cr") or 0, new.get("cr") or 0
+    if a and b:
+        return abs(a - b) / max(a, b) <= 0.2
+    return not new.get("stage") or new["stage"] == old.get("stage")
+
 def mark(s):
     """Changes when a new story about the company arrives, so it gets read again."""
     return s["updates"][-1]["link"] if s.get("updates") else "new"
@@ -170,7 +177,7 @@ def ai_fill(startups, reviewed, api_key, today):
             fresh["category"] = "Other"
         fresh["cr"] = c.get("cr") if isinstance(c.get("cr"), (int, float)) else 0
         if s["id"] in reviewed:
-            if c.get("new_round") is True and fresh["amount"]:
+            if c.get("new_round") is True and fresh["amount"] and not same_round(reviewed[s["id"]], fresh):
                 latest = {k: v for k, v in fresh.items() if k in ("amount", "cr", "stage", "investors") and v}
                 latest["date"] = s["updates"][-1]["date"]
                 s["auto"] = latest
@@ -211,7 +218,7 @@ def main():
         except Exception as e:
             print("updates failed for", s["name"], e)
         time.sleep(1)
-    reviewed = set(json.load(open("profiles.json"))) if os.path.exists("profiles.json") else set()
+    reviewed = json.load(open("profiles.json")) if os.path.exists("profiles.json") else {}
     filled = ai_fill(startups_by_age(found), reviewed, os.environ.get("GEMINI_API_KEY"), now.strftime("%Y-%m-%d"))
     if os.environ.get("GEMINI_API_KEY"):
         sources["AI fill (companies this run)"] = filled
