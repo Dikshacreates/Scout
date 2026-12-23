@@ -164,7 +164,10 @@
   "city": "",
   "investors": "Unilever Ventures",
   "extra": "Founded in 2025 by Gia Bansal and Samraj Bhatia.",
-  "link": "https://www.business-standard.com/companies/news/mainrose-raises-15-crore-in-seed-funding-round-led-by-unilever-ventures-126122201398_1.html"
+  "link": "https://www.business-standard.com/companies/news/mainrose-raises-15-crore-in-seed-funding-round-led-by-unilever-ventures-126122201398_1.html",
+  "facts": {
+   "founders": "Gia Bansal, Samraj Bhatia"
+  }
  },
  "beauty": {
   "what": "Makeup that also does the work of skincare.",
@@ -198,7 +201,12 @@
   "city": "Bengaluru",
   "investors": "OG Capital (lead)",
   "extra": "Company says annual revenue run rate crossed ₹32 crore in November 2026.",
-  "link": "https://entrackr.com/snippets/og-capital-leads-rs-10-cr-seed-round-in-craev-foods-12875965"
+  "link": "https://entrackr.com/snippets/og-capital-leads-rs-10-cr-seed-round-in-craev-foods-12875965",
+  "facts": {
+   "founders": "Rakesh Chandrashekar, Chinmaya Muralidhar, Nivedan K N",
+   "revenue": "Crossed ₹32 crore ARR, November 2026 (company claim)",
+   "growth": "About 500% over 18 months (company claim)"
+  }
  },
  "qua": {
   "what": "Premium clothing label for women.",
@@ -222,7 +230,10 @@
   "city": "Bengaluru",
   "investors": "OTP Ventures, Centre Court Capital",
   "extra": "First studio due in January 2027.",
-  "link": "https://indianstartupnews.com/funding/ex-swiggy-executives-raise-22-million-for-freefly-a-pay-per-session-fitness-studio-chain-in-bengaluru-12908420"
+  "link": "https://indianstartupnews.com/funding/ex-swiggy-executives-raise-22-million-for-freefly-a-pay-per-session-fitness-studio-chain-in-bengaluru-12908420",
+  "facts": {
+   "founders": "Siddharth Pareek, Abhinav Panyala"
+  }
  },
  "nootie": {
   "what": "Pet food and supplements, sold online and through its own pet stores.",
@@ -234,6 +245,11 @@
   "city": "Delhi",
   "investors": "Kairon Capital (lead)",
   "extra": "Company says it is profitable, with a revenue run rate above ₹33 crore a year.",
-  "link": "https://entrackr.com/snippets/pet-care-brand-nootie-raises-rs-113-cr-led-by-kairon-capital-12931691"
+  "link": "https://entrackr.com/snippets/pet-care-brand-nootie-raises-rs-113-cr-led-by-kairon-capital-12931691",
+  "facts": {
+   "founders": "Akshay Mahendru, Karan Mahendru",
+   "revenue": "Annualised net revenue run rate above ₹33 crore; profitable (company claim)",
+   "market": "India pet care about ₹12,800 crore in FY26 (1Lattice estimate)"
+  }
  }
 }
