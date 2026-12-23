@@ -213,7 +213,8 @@ def main():
         time.sleep(1)
     reviewed = set(json.load(open("profiles.json"))) if os.path.exists("profiles.json") else set()
     filled = ai_fill(startups_by_age(found), reviewed, os.environ.get("GEMINI_API_KEY"), now.strftime("%Y-%m-%d"))
-    sources["AI fill (companies this run)"] = filled if os.environ.get("GEMINI_API_KEY") else None
+    if os.environ.get("GEMINI_API_KEY"):
+        sources["AI fill (companies this run)"] = filled
     stamp = now.strftime("%d %b, %I:%M %p")
     runs = [[stamp, len(items), len(found) - before]] + old.get("runs", [])
     startups = sorted(found.values(), key=lambda s: (s["first"], s["points"]), reverse=True)[:100]
