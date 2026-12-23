@@ -15,9 +15,12 @@ def key(title):
     plain = unicodedata.normalize("NFD", title)
     return scout.company("".join(c for c in plain if not unicodedata.combining(c)))
 
+def clean(title):
+    return re.sub(r"^\s*[\{\[][^\}\]]*[\}\]]\s*", "", title)
+
 def name(title):
-    head = title.rsplit(" - ", 1)[0]
-    m = re.search(r"^(.*?)\s+(raises|raised|secures|bags|closes|gets|lands|in talks)\b", head, re.I)
+    head = clean(title).rsplit(" - ", 1)[0]
+    m = re.search(r"^(.*?)\s+(raises|raised|secures|bags|closes|gets|lands|enters|in talks)\b", head, re.I)
     if not m:
         return head[:60]
     words = m.group(1).split()
@@ -59,7 +62,7 @@ def fetch(url, sources, label):
 
 def add_startups(found, items, today):
     for i in items:
-        head = i["title"].rsplit(" - ", 1)[0]
+        head = clean(i["title"]).rsplit(" - ", 1)[0]
         points = scout.score(i["title"])
         if points < 3 or re.search(BAD_NEWS, head, re.I) or re.search(ROUNDUP, head, re.I) or re.search(CITIES_ABROAD, head):
             continue
@@ -71,6 +74,50 @@ def add_startups(found, items, today):
         if i["link"] not in s["links"]:
             s["links"] = (s["links"] + [i["link"]])[-20:]
 
+EXTRA_SEARCHES = ['"pre-seed" India startup when:7d', 'India D2C brand raises seed when:7d',
+                  'India consumer app raises seed funding when:7d']
+STOP = {"the","a","an","to","of","in","for","and","on","with","at","its","from","india","indian","startup","startups","raises","funding","crore","million"}
+NEWSWORTHY = r"\b(startup|brand|raises?|raised|funding|round|launch\w*|invest\w*|acqui\w*|hires?|appoints?|expan\w*|revenue|stores?|shut\w*|layoffs?)\b"
+
+def words(title):
+    return {w for w in re.findall(r"[a-z0-9]+", title.rsplit(" - ", 1)[0].lower()) if w not in STOP and len(w) > 2}
+
+def top_stories(items):
+    """Groups similar headlines; the most repeated stories come first."""
+    groups = []
+    for i in items:
+        w = words(i["title"])
+        for g in groups:
+            if w and len(w & g["words"]) / len(w | g["words"]) >= 0.35:
+                g["n"] += 1
+                break
+        else:
+            groups.append({"title": i["title"], "link": i["link"], "n": 1, "words": w})
+    groups.sort(key=lambda g: -g["n"])
+    return [{k: g[k] for k in ("title", "link", "n")} for g in groups[:5]]
+
+def add_updates(s, items, today):
+    """Keeps newer stories that name the company exactly. Very short names are skipped as too ambiguous."""
+    if len(s["name"]) < 3:
+        return
+    have = s.get("updates", [])
+    seen = set(s["links"]) | {u["link"] for u in have}
+    titles = [words(u["title"]) for u in have] + [words(s["headline"])]
+    for i in items:
+        head = i["title"].rsplit(" - ", 1)[0]
+        if i["link"] in seen or not re.search(r"(?<!\w)" + re.escape(s["name"]) + r"(?!\w)", head):
+            continue
+        w = words(i["title"])
+        if not re.search(NEWSWORTHY, head, re.I) or any(w and len(w & t) / len(w | t) >= 0.35 for t in titles):
+            continue
+        have.append({"title": i["title"], "link": i["link"], "date": today})
+        titles.append(w)
+    if have:
+        s["updates"] = have[-5:]
+
+def startups_by_age(found):
+    return sorted(found.values(), key=lambda s: s["first"], reverse=True)
+
 def main():
     now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
     old = json.load(open("data.json")) if os.path.exists("data.json") else {}
@@ -78,16 +125,27 @@ def main():
     sources, items = {}, []
     for n, url in enumerate(scout.FEEDS, 1):
         items += fetch(url, sources, "Inc42" if "inc42" in url else f"Google News search {n}")
+    for n, query in enumerate(EXTRA_SEARCHES, 1):
+        items += fetch(gnews(query), sources, f"Extra search {n}")
     before = len(found)
     add_startups(found, items, now.strftime("%Y-%m-%d"))
     for s in found.values():
         label_entry(s)
+    india = fetch(gnews("India startup when:1d"), sources, "India news")
     news = {
-        "india": fetch(gnews("India startup when:1d"), sources, "India news")[:25],
+        "top": top_stories(india),
+        "india": india[:25],
         "world": fetch(gnews("startup funding when:1d", "US"), sources, "World news")[:25],
     }
     if not items and not news["india"]:
         raise SystemExit("No feeds loaded")
+    for s in startups_by_age(found)[:40]:
+        query = f'"{s["name"]}" (startup OR brand OR funding) India when:14d'
+        try:
+            add_updates(s, list(scout.parse(scout.get(gnews(query)))), now.strftime("%Y-%m-%d"))
+        except Exception as e:
+            print("updates failed for", s["name"], e)
+        time.sleep(1)
     stamp = now.strftime("%d %b, %I:%M %p")
     runs = [[stamp, len(items), len(found) - before]] + old.get("runs", [])
     startups = sorted(found.values(), key=lambda s: (s["first"], s["points"]), reverse=True)[:100]
