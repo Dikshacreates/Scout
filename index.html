@@ -27,54 +27,73 @@ button,.btn{font:inherit;cursor:pointer}
 .note{font-size:12px;color:var(--mute);text-align:center;margin-top:18px}
 table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
 input[type=range]{width:100%;accent-color:var(--acc)}
+.stats{display:flex;gap:8px}.stat{flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}.stat b{display:block;font-size:19px}.stat span{font-size:11px;color:var(--mute)}
+.search{width:100%;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+select.sel{flex:1;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px;min-width:0}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.kv span{color:var(--mute)}.kv b{text-align:right}
+details{margin-top:14px}summary{cursor:pointer;color:var(--acc);font-weight:600;padding:8px 0}
 </style></head><body><div class="app" id="app"></div><div class="nav" id="nav"></div>
 <script>
-var REPO="Dikshacreates/Scout",URL_="https://raw.githubusercontent.com/"+REPO+"/main/data.json",RUN="https://github.com/"+REPO+"/actions/workflows/live.yml";
-var D={startups:[],news:{india:[],world:[]},sources:{},runs:[],updated:""},msg="Loading live data…";
-var st={tab:"feed",f:"All",open:null,pipe:{},stage:0,w:50,region:"india",sec:{Consumer:1,Fintech:1,Other:1}},STG=["Reach out","In conversation","Passed","Invested"];
+var REPO="Dikshacreates/Scout",RAW="https://raw.githubusercontent.com/"+REPO+"/main/",RUN="https://github.com/"+REPO+"/actions/workflows/live.yml";
+var D={startups:[],news:{india:[],world:[]},sources:{},runs:[],updated:""},PR={},msg="Loading…";
+var st={tab:"home",open:null,about:0,q:"",cat:"All",stage:"All",sort:"new",pipe:{},stage0:0,region:"india",allNews:0},STG=["Reach out","In conversation","Passed","Invested"];
+st.stageTab=0;
 try{st.pipe=JSON.parse(localStorage.scoutPipe2||"{}")}catch(e){}
 function save(){try{localStorage.scoutPipe2=JSON.stringify(st.pipe)}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return "&#"+c.charCodeAt(0)+";"})}
 function url(u){return /^https:\/\//.test(u)?esc(u):"#"}
-function find(i){return D.startups.filter(function(x){return x.id===i})[0]||(st.pipe[i]||{}).x}
-function match(x){return Math.max(0,Math.min(100,x.points*12))}
-function early(x){return Math.max(10,100-15*(x.links.length-1))}
-function rank(x){return match(x)*(1-st.w/100)+early(x)*st.w/100}
-function bars(x){return '<div class="row"><div class="score"><b>Thesis match <span>'+match(x)+'</span></b><div class="bar"><i style="width:'+match(x)+'%"></i></div></div><div class="score"><b>Early-ness <span>'+early(x)+'</span></b><div class="bar e"><i style="width:'+early(x)+'%"></i></div></div></div>'}
-function grp(x){return x.category||x.sector}
-function stg(x){return x.stage&&x.stage!=="Not disclosed"?x.stage:"Stage not disclosed"}
-function tags(x){return '<span class="tag">'+esc(grp(x))+'</span><span class="tag">'+esc(stg(x))+'</span><span class="tag">Found '+esc(x.first)+'</span>'}
-function hd(){return '<div class="top"><h1>Scout</h1><span class="badge">'+(D.updated?'Updated '+esc(D.updated):'Live')+'</span></div>'+(msg?'<div class="ban">'+msg+'</div>':'')}
+function co(x){var p=PR[x.id],o={};for(var k in x)o[k]=x[k];
+if(p){for(var j in p)o[j]=p[j];o.reviewed=1}else{o.what=x.headline;o.date=x.first;o.amount="";o.cr=0;o.city="";o.investors="";o.extra=""}
+o.category=o.category||x.sector;o.stage=o.stage||"Not disclosed";o.date=o.date||"";return o}
+function all(){return D.startups.map(co)}
+function find(i){var x=D.startups.filter(function(y){return y.id===i})[0];return x?co(x):(st.pipe[i]||{}).x}
+var MON=["January","February","March","April","May","June","July","August","September","October","November","December"];
+function when(d){if(!d)return "Date not recorded";var p=d.split("-");return (p[2]?+p[2]+" ":"")+MON[+p[1]-1].slice(0,3)+" "+p[0]}
+function hd(){return '<div class="top"><h1>Scout</h1><button class="chip" data-about="1">About</button></div>'+(msg?'<div class="ban">'+msg+'</div>':'')}
 function chips(list,cur,key){return '<div class="chips">'+list.map(function(c){return '<button class="chip'+(c[0]===cur?' on':'')+'" data-set="'+key+'" data-v="'+c[0]+'">'+c[1]+'</button>'}).join("")+'</div>'}
-function feed(){
-var l=D.startups.filter(function(x){return st.sec[x.sector]&&(st.f==="All"||grp(x)===st.f)&&(st.pipe[x.id]||{}).s!==2}).sort(function(a,b){return rank(b)-rank(a)});
-var h=hd()+'<div class="ban">'+l.length+' startups found in public news</div>'+chips(["All","Food & drink","Fashion & beauty","Pets & family","Apps, travel & fitness","Consumer","Fintech","Other"].filter(function(c){return c==="All"||D.startups.some(function(x){return grp(x)===c})}).map(function(c){return [c,esc(c)]}),st.f,"f");
-l.forEach(function(x){h+='<div class="card" data-open="'+esc(x.id)+'"><h3>'+esc(x.name)+'</h3><div class="sub">'+esc(x.headline)+'</div><div style="margin-top:8px">'+tags(x)+'</div>'+bars(x)+'</div>'});
-return h+'<div class="note">Names and sectors are read from headlines by simple rules, so check the story.</div>'}
+function card(x){return '<div class="card" data-open="'+esc(x.id)+'"><h3>'+esc(x.name)+'</h3><div class="sub">'+esc(x.what)+'</div><div style="margin-top:8px"><span class="tag">'+esc(x.category)+'</span>'+(x.stage!=="Not disclosed"?'<span class="tag">'+esc(x.stage)+'</span>':'')+(x.reviewed?'':'<span class="tag">Not reviewed yet</span>')+'</div><div class="mini" style="margin-top:6px"><b>'+esc(x.amount||"")+'</b><span class="sub">'+esc(when(x.date))+'</span></div></div>'}
+function terms(){var T=[["Pre-seed","The first outside money, often before the product has many customers."],["Seed","Money to prove that people want the product and will pay."],["Seed extension","More money added to a seed round."],["Series A","A bigger round to grow something that is already working."],["Lead investor","The investor who sets the terms and usually puts in the most."],["Revenue run rate","Recent sales multiplied up to a full year. An estimate, not audited revenue."]];
+return '<details><summary>What do these words mean?</summary>'+T.map(function(t){return '<div class="kv"><b>'+t[0]+'</b><span>'+t[1]+'</span></div>'}).join("")+'</details>'}
+function home(){var L=all(),now=new Date().toISOString().slice(0,7);
+var months=L.map(function(x){return x.date.slice(0,7)}).filter(function(m){return m&&m<=now}).sort(),m=months[months.length-1]||now;
+var M=L.filter(function(x){return x.date.slice(0,7)===m}),count={};M.forEach(function(x){count[x.category]=(count[x.category]||0)+1});
+var top=Object.keys(count).sort(function(a,b){return count[b]-count[a]})[0]||"–";
+var h=hd()+'<div class="card" style="margin-top:12px"><b>Young Indian startups and who is funding them.</b><div class="sub">Tap any company to see what it does, how much it raised and where the news came from.</div></div>';
+if(!L.length)return h;
+h+='<h4>'+MON[+m.slice(5)-1]+' so far</h4><div class="stats"><div class="stat"><b>'+M.length+'</b><span>rounds listed</span></div><div class="stat"><b style="font-size:13px">'+esc(top)+'</b><span>most active</span></div><div class="stat"><b>'+L.length+'</b><span>companies in all</span></div></div>';
+h+='<h4>Latest rounds</h4>'+M.slice().sort(function(a,b){return b.date.localeCompare(a.date)}).slice(0,3).map(card).join("");
+h+='<h4>Biggest this month</h4><div class="card">'+M.slice().sort(function(a,b){return b.cr-a.cr}).slice(0,3).map(function(x){return '<div class="kv" data-open="'+esc(x.id)+'"><b style="text-align:left">'+esc(x.name)+'</b><span>'+esc(x.amount||"Not disclosed")+'</span></div>'}).join("")+'</div>';
+h+='<button class="btn" style="width:100%" data-tab="list">See all companies</button><h4>Headlines today</h4>'+chips([["india","India"],["world","World"]],st.region,"region");
+var N=D.news[st.region]||[];h+=N.slice(0,st.allNews?25:3).map(function(n){return '<div class="card"><a target="_blank" rel="noopener" href="'+url(n.link)+'">'+esc(n.title)+'</a></div>'}).join("");
+if(N.length>3)h+='<button class="btn g" style="width:100%" data-news="1">'+(st.allNews?'Show fewer':'More headlines')+'</button>';
+return h+terms()+'<div class="note">Updated '+esc(D.updated)+'. This is a selection, not every round in India.</div>'}
+function results(){var q=st.q.trim().toLowerCase();
+var L=all().filter(function(x){return (st.cat==="All"||x.category===st.cat)&&(st.stage==="All"||x.stage===st.stage)&&(!q||[x.name,x.what,x.city,x.investors,x.category].join(" ").toLowerCase().indexOf(q)>=0)});
+L.sort(function(a,b){return st.sort==="big"?b.cr-a.cr:st.sort==="az"?a.name.localeCompare(b.name):b.date.localeCompare(a.date)});
+return '<div class="sub" style="margin:8px 0">'+L.length+' compan'+(L.length===1?'y':'ies')+'</div>'+(L.map(card).join("")||'<div class="note">Nothing matches. Try another word or filter.</div>')}
+function sel(k,list){return '<select class="sel" data-sel="'+k+'">'+list.map(function(o){return '<option value="'+esc(o[0])+'"'+(st[k]===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'}).join("")+'</select>'}
+function uniq(k){return all().map(function(x){return x[k]}).filter(function(v,i,a){return a.indexOf(v)===i}).sort()}
+function list(){return hd()+'<input type="search" class="search" id="q" placeholder="Search name, city or investor" value="'+esc(st.q)+'">'+chips([["All","All"]].concat(uniq("category").map(function(c){return [c,esc(c)]})),st.cat,"cat")+'<div class="row" style="margin-top:0">'+sel("stage",[["All","Any stage"]].concat(uniq("stage").map(function(s){return [s,s==="Not disclosed"?"Stage not disclosed":s]})))+sel("sort",[["new","Newest first"],["big","Biggest first"],["az","A to Z"]])+'</div><div id="results">'+results()+'</div>'}
 function det(){var x=find(st.open),p=st.pipe[x.id];
-return '<button class="back" data-back="1">‹ Back</button><h1>'+esc(x.name)+'</h1><div class="sub">'+esc(x.headline)+'</div><div style="margin:8px 0">'+tags(x)+'</div>'+bars(x)+'<h4>Source</h4><a class="btn g" target="_blank" rel="noopener" href="'+url(x.link)+'">Read the news story</a><h4>Questions for the founder</h4><ol><li>Who pays, and why?</li><li>What brings a customer back?</li><li>What did you learn from your first customers?</li><li>Why are you the right person to build this?</li><li>What will the next round achieve?</li></ol><div class="row"><button class="btn" data-add="'+esc(x.id)+'">'+(p?'In pipeline ✓':'Add to pipeline')+'</button></div>'}
-function pipe(){var keys=Object.keys(st.pipe),h=hd()+'<div class="sub">Move startups through your process. Saved on this device.</div>'+chips(STG.map(function(s,i){return [i,s+' ('+keys.filter(function(k){return st.pipe[k].s===i}).length+')']}),st.stage,"stage"),any=0;
-keys.forEach(function(k){if(st.pipe[k].s!==st.stage)return;any=1;var x=st.pipe[k].x;h+='<div class="card mini"><div><b>'+esc(x.name)+'</b><div class="sub">'+esc(x.sector)+'</div></div><div><button data-mv="'+esc(k)+'" data-d="-1">‹</button><button data-mv="'+esc(k)+'" data-d="1">›</button></div></div>'});
-return h+(any?'':'<div class="note">Nothing here yet. Open a startup and tap “Add to pipeline”.</div>')}
-function news(){var h=hd()+'<div class="sub">Startup stories from the last day</div>'+chips([["india","India"],["world","World"]],st.region,"region");
-(D.news[st.region]||[]).forEach(function(n){h+='<div class="card"><a target="_blank" rel="noopener" href="'+url(n.link)+'">'+esc(n.title)+'</a></div>'});return h}
-function thesis(){var h=hd()+'<div class="sub">Set the thesis. The feed re-ranks instantly.</div><div class="card"><h4 style="margin-top:0">Sectors</h4>';
-["Consumer","Fintech","Other"].forEach(function(s){h+='<div class="mini" style="padding:6px 0"><span>'+s+'</span><button class="chip'+(st.sec[s]?' on':'')+'" data-sec="'+s+'">'+(st.sec[s]?'On':'Off')+'</button></div>'});
-return h+'</div><div class="card"><h4 style="margin-top:0">How early do you want to be?</h4><input type="range" id="w" min="0" max="100" value="'+st.w+'"><div class="mini sub"><span>Best thesis fit</span><span>Least covered</span></div></div>'}
-function how(){var T=[["Collect","About every hour, a GitHub job reads Google News and Inc42."],["Filter","Keeps early-stage headlines, merges repeats, and drops round-ups and many foreign stories."],["Thesis match","Keyword points from the headline: seed, pre-seed, consumer, AI, app, D2C."],["Early-ness","Fewer stories seen about a company means a higher score."],["Decide","A person reads the story and moves it through the pipeline."],["Limits","It reads headlines only. It can miss startups or let wrong ones in, and the scores do not measure quality."]];
-return hd()+'<div class="sub">How Scout finds startups</div><div style="margin-top:12px">'+T.map(function(t,i){return '<div class="card"><b>'+(i+1)+'. '+t[0]+'</b><div class="sub">'+t[1]+'</div></div>'}).join("")+'</div>'}
-function stat(){var h=hd()+'<div class="sub">Automation dashboard</div><div class="card"><div class="mini"><span class="sub">Last run</span><b>'+esc(D.updated||"–")+'</b></div><div class="mini"><span class="sub">Schedule</span><b>About hourly</b></div><div class="row"><a class="btn" target="_blank" rel="noopener" href="'+RUN+'">View runs on GitHub</a></div></div><h4>Source health</h4><div class="card">';
+function kv(k,v){return v?'<div class="kv"><span>'+k+'</span><b>'+esc(v)+'</b></div>':''}
+return '<button class="back" data-back="1">‹ Back</button><h1>'+esc(x.name)+'</h1><p>'+esc(x.what)+'</p><div class="card">'+kv("Raised",x.amount||"Not listed")+kv("Stage",x.stage)+kv("Announced",when(x.date))+kv("Category",x.category)+kv("Based in",x.city)+kv("Investors",x.investors)+'</div>'+(x.extra?'<div class="card">'+esc(x.extra)+'</div>':'')+(x.reviewed?'':'<div class="ban">Picked up automatically and not reviewed yet. Check the story.</div>')+
+'<div class="row"><a class="btn g" target="_blank" rel="noopener" href="'+url(x.link)+'">Read the source</a><button class="btn" data-add="'+esc(x.id)+'">'+(p?'In My deals ✓':'Add to My deals')+'</button></div><details><summary>Questions to ask the founder</summary><ol><li>Who pays, and why?</li><li>What brings a customer back?</li><li>What did you learn from your first customers?</li><li>Why are you the right person to build this?</li><li>What will the next round achieve?</li></ol></details>'+terms()}
+function about(){var h='<button class="back" data-about="0">‹ Back</button><h1>About Scout</h1><div class="card">Scout collects funding news about young Indian startups. About every hour it reads Google News and Inc42 and adds what it finds. Company details marked as reviewed were filled in by hand from news stories.</div><div class="card"><b>What to keep in mind</b><div class="sub">It does not list every round. Amounts come from news reports. Newly added companies are read from headlines, so names and categories can be wrong. Dollar and rupee amounts are compared roughly when sorting by size.</div></div><h4>Is it working?</h4><div class="card"><div class="mini"><span class="sub">Last update</span><b>'+esc(D.updated||"–")+'</b></div>';
 Object.keys(D.sources).forEach(function(s){h+='<div class="mini"><span>'+esc(s)+'</span><span class="sub">'+(D.sources[s]===null?'Failed':D.sources[s]+' stories')+'</span></div>'});
-h+='</div><h4>Last runs</h4><div class="card"><table><tr><th>When (IST)</th><th>Read</th><th>New</th></tr>';
-D.runs.forEach(function(r){h+='<tr><td>'+esc(r[0])+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td></tr>'});return h+'</table></div>'}
-var V={feed:feed,pipe:pipe,news:news,th:thesis,how:how,st:stat};
-function go(){document.getElementById("app").innerHTML=st.tab==="feed"&&st.open?det():V[st.tab]();
-document.getElementById("nav").innerHTML=[["feed","◉","Feed"],["news","≡","News"],["pipe","▦","Pipeline"],["th","◐","Thesis"],["how","ⓘ","How"],["st","⟳","Status"]].map(function(t){return '<button class="'+(st.tab===t[0]?'on':'')+'" data-tab="'+t[0]+'"><span>'+t[1]+'</span>'+t[2]+'</button>'}).join("")}
-document.addEventListener("click",function(e){var t=e.target.closest("[data-tab],[data-set],[data-open],[data-back],[data-add],[data-mv],[data-sec]");if(!t)return;var d=t.dataset;
-if(d.tab){st.tab=d.tab;st.open=null;scrollTo(0,0)}else if(d.set){st[d.set]=d.set==="stage"?+d.v:d.v}else if(d.open){st.open=d.open;scrollTo(0,0)}else if(d.back)st.open=null;
-else if(d.add){if(!st.pipe[d.add]){st.pipe[d.add]={s:0,x:find(d.add)};save()}}else if(d.mv){var v=st.pipe[d.mv].s+ +d.d;if(v>=0&&v<4){st.pipe[d.mv].s=v;save()}}else if(d.sec)st.sec[d.sec]=st.sec[d.sec]?0:1;go()});
-document.addEventListener("change",function(e){if(e.target.id==="w"){st.w=+e.target.value;go()}});
-function load(){fetch(URL_+"?t="+Date.now()).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){D=d;msg="";go()}).catch(function(){msg="No live data yet. Run “Live data” in GitHub Actions, then reload.";go()})}
+return h+'<div class="row"><a class="btn g" target="_blank" rel="noopener" href="'+RUN+'">View runs on GitHub</a></div></div>'}
+var V={home:home,list:list};
+function go(){document.getElementById("app").innerHTML=st.about?about():st.open?det():V[st.tab]();
+document.getElementById("nav").innerHTML=[["home","⌂","Home"],["list","≡","Startups"],["pipe","▦","My deals"]].map(function(t){return '<button class="'+(st.tab===t[0]?'on':'')+'" data-tab="'+t[0]+'"><span>'+t[1]+'</span>'+t[2]+'</button>'}).join("")}
+document.addEventListener("click",function(e){var t=e.target.closest("[data-tab],[data-set],[data-open],[data-back],[data-add],[data-mv],[data-about],[data-news]");if(!t)return;var d=t.dataset;
+if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
+if(d.tab){st.tab=d.tab;st.open=null;st.about=0;scrollTo(0,0)}else if(d.set){st[d.set]=d.set==="stageTab"?+d.v:d.v}else if(d.open){st.open=d.open;scrollTo(0,0)}else if(d.back)st.open=null;
+else if(d.about!==undefined){st.about=+d.about;scrollTo(0,0)}else if(d.news)st.allNews=st.allNews?0:1;
+else if(d.add){if(!st.pipe[d.add]){var x=find(d.add);st.pipe[d.add]={s:0,x:x,d:{what:x.what,city:x.city,round:x.stage==="Not disclosed"?"":x.stage,funding:x.amount,investors:x.investors,src:x.link}};save()}}
+go()});
+document.addEventListener("input",function(e){if(e.target.id==="q"){st.q=e.target.value;document.getElementById("results").innerHTML=results()}});
+document.addEventListener("change",function(e){var k=e.target.dataset.sel;if(k){st[k]=e.target.value;document.getElementById("results").innerHTML=results()}});
+function get(f){return fetch(RAW+f+"?t="+Date.now()).then(function(r){if(!r.ok)throw 0;return r.json()})}
+function load(){Promise.all([get("data.json"),get("profiles.json").catch(function(){return {}})]).then(function(a){D=a[0];PR=a[1];msg="";go()}).catch(function(){msg="Couldn’t load the data. Check your connection and refresh.";go()})}
 go();load();setInterval(load,600000);
 </script><style>
 label{display:block;font-size:12px;color:var(--mute);margin-top:10px}
@@ -112,12 +131,12 @@ if(due.length)h+='<div class="ban">Follow up: '+due.map(function(k){return esc(s
 h+='<div class="row"><button class="btn" data-k="new">+ Add company</button><button class="btn g" data-k="cmp">'+(cmp?'List':'Compare')+'</button></div>';
 if(cmp){h+='<div class="card" style="margin-top:12px;overflow-x:auto"><table><tr><th>Company</th><th>Verdict</th><th>Score</th><th>Revenue</th></tr>';
 keys.sort(function(a,b){return verdict(D_(b)).s-verdict(D_(a)).s}).forEach(function(k){var v=verdict(D_(k));h+='<tr><td>'+esc(st.pipe[k].x.name)+'</td><td>'+v.label+'</td><td>'+(v.n?v.s:'–')+'</td><td>'+esc(D_(k).revenue||'unknown')+'</td></tr>'});h+='</table></div>'}
-else{h+=chips(STG.map(function(s,i){return [i,s+' ('+keys.filter(function(k){return st.pipe[k].s===i}).length+')']}),st.stage,"stage");
-keys.filter(function(k){return st.pipe[k].s===st.stage}).forEach(function(k){var v=verdict(D_(k));h+='<div class="card" data-k="open" data-id="'+esc(k)+'"><h3>'+esc(st.pipe[k].x.name)+'</h3><span class="tag">'+v.label+'</span><div class="sub">'+esc(D_(k).next||"No next step yet")+'</div></div>'})}
+else{h+=chips(STG.map(function(s,i){return [i,s+' ('+keys.filter(function(k){return st.pipe[k].s===i}).length+')']}),st.stageTab,"stageTab");
+keys.filter(function(k){return st.pipe[k].s===st.stageTab}).forEach(function(k){var v=verdict(D_(k));h+='<div class="card" data-k="open" data-id="'+esc(k)+'"><h3>'+esc(st.pipe[k].x.name)+'</h3><span class="tag">'+v.label+'</span><div class="sub">'+esc(D_(k).next||"No next step yet")+'</div></div>'})}
 return h+'<div class="row"><button class="btn g" data-k="export">Back up</button><label class="btn g" style="margin:0;color:var(--ink);font-size:15px">Restore<input type="file" id="imp" accept=".json" hidden></label></div>'}
 V.pipe=deals;
 var go0=go;go=function(){var a=document.activeElement;if(a&&(a.tagName==="TEXTAREA"||(a.tagName==="INPUT"&&!/range|file/.test(a.type))))return;go0();
-var b=document.querySelector('[data-tab="pipe"]');if(b)b.innerHTML="<span>▦</span>Deals"};
+var b=document.querySelector('[data-tab="pipe"]');if(b)b.innerHTML="<span>▦</span>My deals"};
 document.addEventListener("click",function(e){var t=e.target.closest("[data-k],[data-tab],[data-add]");if(!t)return;
 if(t.dataset.tab){cur=null;go();return}if(t.dataset.add){cur=t.dataset.add;st.tab="pipe";st.open=null;go();scrollTo(0,0);return}
 var k=t.dataset.k;if(document.activeElement)document.activeElement.blur();
