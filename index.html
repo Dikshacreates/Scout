@@ -8,7 +8,7 @@
 .app{max-width:430px;margin:0 auto;padding:14px 16px}h1{font-size:22px;margin:6px 0 2px}h4{margin:18px 0 6px;font-size:14px}
 .sub{color:var(--mute);font-size:13px}.top,.mini{display:flex;justify-content:space-between;align-items:center}
 .badge{font-size:11px;padding:3px 9px;border-radius:99px;background:var(--accbg);color:var(--acc);font-weight:600}
-.tag{display:inline-block;font-size:12px;padding:3px 9px;border-radius:99px;background:var(--accbg);color:var(--acc);margin-right:6px}
+.tag{display:inline-block;margin-bottom:4px;font-size:12px;padding:3px 9px;border-radius:99px;background:var(--accbg);color:var(--acc);margin-right:6px}
 .ban{background:var(--accbg);color:var(--acc);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px;font-weight:600}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:8px 0}
 button,.btn{font:inherit;cursor:pointer}
@@ -41,12 +41,14 @@ function match(x){return Math.max(0,Math.min(100,x.points*12))}
 function early(x){return Math.max(10,100-15*(x.links.length-1))}
 function rank(x){return match(x)*(1-st.w/100)+early(x)*st.w/100}
 function bars(x){return '<div class="row"><div class="score"><b>Thesis match <span>'+match(x)+'</span></b><div class="bar"><i style="width:'+match(x)+'%"></i></div></div><div class="score"><b>Early-ness <span>'+early(x)+'</span></b><div class="bar e"><i style="width:'+early(x)+'%"></i></div></div></div>'}
-function tags(x){return '<span class="tag">'+esc(x.sector)+'</span><span class="tag">Found '+esc(x.first)+'</span>'}
+function grp(x){return x.category||x.sector}
+function stg(x){return x.stage&&x.stage!=="Not disclosed"?x.stage:"Stage not disclosed"}
+function tags(x){return '<span class="tag">'+esc(grp(x))+'</span><span class="tag">'+esc(stg(x))+'</span><span class="tag">Found '+esc(x.first)+'</span>'}
 function hd(){return '<div class="top"><h1>Scout</h1><span class="badge">'+(D.updated?'Updated '+esc(D.updated):'Live')+'</span></div>'+(msg?'<div class="ban">'+msg+'</div>':'')}
 function chips(list,cur,key){return '<div class="chips">'+list.map(function(c){return '<button class="chip'+(c[0]===cur?' on':'')+'" data-set="'+key+'" data-v="'+c[0]+'">'+c[1]+'</button>'}).join("")+'</div>'}
 function feed(){
-var l=D.startups.filter(function(x){return st.sec[x.sector]&&(st.f==="All"||x.sector===st.f)&&(st.pipe[x.id]||{}).s!==2}).sort(function(a,b){return rank(b)-rank(a)});
-var h=hd()+'<div class="ban">'+l.length+' startups found in public news</div>'+chips([["All","All"],["Consumer","Consumer"],["Fintech","Fintech"],["Other","Other"]],st.f,"f");
+var l=D.startups.filter(function(x){return st.sec[x.sector]&&(st.f==="All"||grp(x)===st.f)&&(st.pipe[x.id]||{}).s!==2}).sort(function(a,b){return rank(b)-rank(a)});
+var h=hd()+'<div class="ban">'+l.length+' startups found in public news</div>'+chips(["All","Food & drink","Fashion & beauty","Pets & family","Apps, travel & fitness","Consumer","Fintech","Other"].filter(function(c){return c==="All"||D.startups.some(function(x){return grp(x)===c})}).map(function(c){return [c,esc(c)]}),st.f,"f");
 l.forEach(function(x){h+='<div class="card" data-open="'+esc(x.id)+'"><h3>'+esc(x.name)+'</h3><div class="sub">'+esc(x.headline)+'</div><div style="margin-top:8px">'+tags(x)+'</div>'+bars(x)+'</div>'});
 return h+'<div class="note">Names and sectors are read from headlines by simple rules, so check the story.</div>'}
 function det(){var x=find(st.open),p=st.pipe[x.id];
@@ -93,7 +95,8 @@ function memo(k){var p=st.pipe[k],d=D_(k),v=verdict(d),out=["INVESTMENT MEMO: "+
 FIELDS.forEach(function(f){out.push(f[1].replace(/ \(.*/,"")+": "+(d[f[0]]||"unknown"))});out.push("","Scores (1 to 5)");
 MET.forEach(function(m){out.push("- "+m[1]+": "+(d.sc[m[0]]||"not scored"))});
 out.push("","Why / why not: "+(d.why||"not written"),"Biggest risk: "+(d.risk||"not written"),"What would change my mind: "+(d.change||"not written"),"Next step: "+(d.next||"none"),"Source story: "+(p.x.link||"none"));return out.join("\n")}
-function profile(){var p=st.pipe[cur],d=D_(cur),v=verdict(d);
+function profile(){var p=st.pipe[cur],d=D_(cur),v=verdict(d),s=(find(cur)||p.x).stage;
+if(d.round===undefined&&s&&s!=="Not disclosed")d.round=s;
 var h='<button class="back" data-k="back">‹ Back to deals</button><h1>'+esc(p.x.name)+'</h1><div class="sub">'+esc(p.x.headline||"")+'</div>';
 if(p.x.link)h+='<p><a class="btn g" target="_blank" rel="noopener" href="'+url(p.x.link)+'">Read the story</a></p>';
 h+='<div class="card"><div class="verdict">'+v.label+'</div><div class="sub">'+(v.n?v.s+'/100 from '+v.n+' of 6 scores':'Score at least 4 areas')+'</div>';

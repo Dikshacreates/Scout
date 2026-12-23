@@ -31,6 +31,20 @@ def sector(head):
         return "Consumer"
     return "Other"
 
+STAGES = [("Pre-Seed", r"pre[- ]?seed"), ("Pre-Series A", r"pre[- ]?series[- ]?a"), ("Seed extension", r"seed extension"),
+          ("Seed", r"\bseed\b"), ("Series A", r"series[- ]a\b"), ("Series B", r"series[- ]b\b")]
+GROUPS = [("Pets & family", r"\b(pet|baby|babies|kids?|children'?s?|parent\w*)\b"),
+          ("Food & drink", r"\b(food|snacks?|tea|coffee|bakery|beverage|drinks?|grocery|protein|kitchen)\b"),
+          ("Fashion & beauty", r"\b(fashion|apparel|jewellery|menswear|womenswear|beauty|skincare|cosmetics|makeup|footwear)\b"),
+          ("Apps, travel & fitness", r"\b(app|apps|travel|flight|fitness|studios?|mobility)\b")]
+
+def first_match(table, head, default):
+    return next((label for label, pattern in table if re.search(pattern, head, re.I)), default)
+
+def label_entry(s):
+    s.setdefault("stage", first_match(STAGES, s["headline"], "Not disclosed"))
+    s.setdefault("category", first_match(GROUPS, s["headline"], s["sector"]) if s["sector"] != "Fintech" else "Fintech")
+
 def fetch(url, sources, label):
     for attempt in range(3):
         try:
@@ -66,6 +80,8 @@ def main():
         items += fetch(url, sources, "Inc42" if "inc42" in url else f"Google News search {n}")
     before = len(found)
     add_startups(found, items, now.strftime("%Y-%m-%d"))
+    for s in found.values():
+        label_entry(s)
     news = {
         "india": fetch(gnews("India startup when:1d"), sources, "India news")[:25],
         "world": fetch(gnews("startup funding when:1d", "US"), sources, "World news")[:25],
