@@ -18,14 +18,18 @@ def key(title):
 def clean(title):
     return re.sub(r"^\s*[\{\[][^\}\]]*[\}\]]\s*", "", title)
 
+NOT_NAMES = {"funding", "startup", "startups", "company", "firm", "brand", "platform", "investors", "round", "capital"}
+
 def name(title):
+    """The company named before the funding verb, or None when the headline is not about one company raising."""
     head = clean(title).rsplit(" - ", 1)[0]
-    m = re.search(r"^(.*?)\s+(raises|raised|secures|bags|closes|gets|lands|enters|in talks)\b", head, re.I)
-    if not m:
-        return head[:60]
+    m = re.search(r"^(.*?)\s+(raises|raised|secures|bags|closes|gets|lands|nabs|snags|picks up|announces|enters|in talks)\b", head, re.I)
+    if not m or not m.group(1).split():
+        return None
     words = m.group(1).split()
     n = 2 if words[-1].lower() in {"ai", "labs", "robotics", "technologies", "tech", "drip", "miles", "club"} else 1
-    return " ".join(words[-n:])
+    found = " ".join(words[-n:])
+    return None if found.lower() in NOT_NAMES else found
 
 def sector(head):
     if re.search(r"fintech|payment|wealth|lending|insur|finance|credit|invest", head, re.I):
@@ -67,6 +71,8 @@ def add_startups(found, items, today):
         if points < 3 or re.search(BAD_NEWS, head, re.I) or re.search(ROUNDUP, head, re.I) or re.search(CITIES_ABROAD, head):
             continue
         if re.search(scout.ABROAD, head) and "India" not in head:
+            continue
+        if not name(i["title"]):
             continue
         k = key(i["title"])
         s = found.setdefault(k, {"id": k, "name": name(i["title"]), "headline": head, "link": i["link"],
@@ -193,7 +199,7 @@ def startups_by_age(found):
 def main():
     now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
     old = json.load(open("data.json")) if os.path.exists("data.json") else {}
-    found = {s["id"]: s for s in old.get("startups", []) if not re.search(BAD_NEWS, s["headline"], re.I)}
+    found = {s["id"]: s for s in old.get("startups", []) if not re.search(BAD_NEWS, s["headline"], re.I) and name(s["headline"])}
     sources, items = {}, []
     for n, url in enumerate(scout.FEEDS, 1):
         items += fetch(url, sources, "Inc42" if "inc42" in url else f"Google News search {n}")
